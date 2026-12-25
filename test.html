@@ -20,6 +20,7 @@ button:disabled{opacity:.45;cursor:default}
 </style>
 </head>
 <body>
+<div id="bootload" style="position:fixed;inset:0;z-index:99;background:#0f1a12;color:#ffd640;display:flex;flex-direction:column;align-items:center;justify-content:center;font:900 26px system-ui,sans-serif;text-align:center;padding:20px">Loading the game...<div style="font:600 16px system-ui,sans-serif;color:#a9bfae;margin-top:10px">This can take a minute on cell data.</div></div>
 <style>
 #start{min-height:100vh;display:grid;place-items:start center;padding:20px 16px;background:radial-gradient(circle at 50% 30%,#27613a,#0f1a12 70%)}
 #mbox .netform{display:grid;gap:12px;width:100%;max-width:320px;margin:0 auto;text-align:left}
@@ -27,8 +28,9 @@ button:disabled{opacity:.45;cursor:default}
 #mbox input{font:inherit;font-size:20px;padding:10px 12px;border-radius:12px;border:2px solid #4b7a58;background:#0d1f14;color:#fff;width:100%;box-sizing:border-box}
 #mbox .joinrow{display:flex;gap:8px}#mbox .joinrow input{text-align:center;letter-spacing:6px;font-weight:900;text-transform:uppercase}
 #mbox .or{text-align:center;color:var(--dim)}#mbox .nerr{color:var(--r);margin:0;min-height:1em;text-align:center}
-#mbox .rcode{font-size:56px;font-weight:900;letter-spacing:12px;color:var(--y);line-height:1}
-#mbox ol.lobby{text-align:left;margin:0 auto;max-width:260px;font-size:18px;display:grid;gap:4px}
+#mbox .rcode{font-size:48px;font-weight:900;letter-spacing:12px;color:var(--y);line-height:1}
+#mbox .online{color:#8fd43a;font-weight:800;margin:0}#mbox li.botrow span{color:var(--dim);font-size:14px}
+#mbox ol.lobby{text-align:left;margin:0 auto;max-width:300px;font-size:17px;display:grid;gap:2px;padding-left:22px}
 button:disabled{opacity:.4;pointer-events:none}
 #netbar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:40;background:#10204a;color:#fff;font-size:13px;text-align:center;padding:6px 10px calc(6px + env(safe-area-inset-bottom))}#netbar.lost{background:#a3261e}
 #start .box{max-width:720px;text-align:center;display:grid;gap:14px;justify-items:center}
@@ -98,9 +100,9 @@ button:disabled{opacity:.4;pointer-events:none}
 .card.off{filter:grayscale(.7) brightness(.6);cursor:default}
 #act{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px;min-height:44px;align-items:center}
 #act .hint{color:var(--dim);font-weight:800}
-#modal{position:fixed;inset:0;background:#000a;display:none;place-items:center;padding:16px;z-index:9}
-#modal.on{display:grid}
-#modal .box{background:#13261a;border:3px solid var(--y);border-radius:18px;padding:18px;max-width:760px;width:100%;display:grid;gap:12px;text-align:center}
+#modal{position:fixed;inset:0;background:#000a;display:none;padding:16px 16px calc(40px + env(safe-area-inset-bottom));z-index:9;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#modal.on{display:flex}
+#modal .box{margin:auto;background:#13261a;border:3px solid var(--y);border-radius:18px;padding:18px;max-width:760px;width:100%;display:grid;gap:12px;text-align:center}
 #modal .box h2{font-size:34px;color:var(--y)}
 #modal .opts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 #modal .card{width:120px}
@@ -513,9 +515,10 @@ $('cardsBtn').onclick=()=>{const all=[...LIST.map(c=>({c,img:img(c.n)})),{c:{n:'
  modal(`<h2>All the cards</h2><div class="opts" style="max-height:60vh;overflow:auto">${all.map(x=>`<figure style="margin:0;width:96px;text-align:center;font-size:12px"><img src="${x.img}" alt="${esc(x.c.n)}" style="width:96px;border-radius:8px;display:block"><figcaption>${esc(x.c.n.replace(' (alternate art)',' alt'))} ×${esc(x.c.c)}</figcaption></figure>`).join('')}</div><div class="opts"><button id="ok2">Close</button></div>`);$('ok2').onclick=closeModal};
 // ===== Online play with friends (host phone runs the game, others send their moves) =====
 const BOTN=['Ava','Leo','Sam','Max','Zoe'];
-const NET={on:false,host:false,code:'',cid:'',name:'',link:null,players:[],bots:0,lobby:null,view:null,snap:null,ver:0,lastKey:'',seen:{},lastHost:0,started:false,gid:0,shownOver:-1,pushT:null,hb:null,helloT:null,actN:0,pending:null,lastN:{}};
+const NET={on:false,host:false,code:'',cid:'',name:'',link:null,players:[],total:2,status:'',lobby:null,view:null,snap:null,ver:0,lastKey:'',seen:{},lastHost:0,started:false,gid:0,shownOver:-1,pushT:null,hb:null,helloT:null,actN:0,pending:null,lastN:{}};
 try{NET.cid=localStorage.getItem('bots-cid')||'';if(!NET.cid){NET.cid=Math.random().toString(36).slice(2,10);localStorage.setItem('bots-cid',NET.cid)}NET.name=localStorage.getItem('bots-name')||''}catch(e){NET.cid=Math.random().toString(36).slice(2,10)}
 const CARDS=(()=>{let id=0;const a=[];LIST.forEach(c=>{for(let i=0;i<c.c;i++)a.push({...c,id:id++,alt:c.n==='Feeling Fresh'&&i===2})});return a})();
+const botsN=()=>Math.max(0,NET.total-NET.players.length);
 const cleanName=n=>String(n||'').replace(/[<>]/g,'').trim().slice(0,12)||'Player';
 
 // ---- connection ----
@@ -548,7 +551,7 @@ function hostMsg(m){
       if(m.t!=='hello')return;
       let pl=NET.players.find(p=>p.cid===m.f);
       if(!pl){if(NET.players.length>=6){NET.tx({t:'no',to:m.f,why:'This room is full. 6 players is the most.'});return}
-        pl={cid:m.f};NET.players.push(pl);if(NET.players.length+NET.bots>6)NET.bots=6-NET.players.length;sfx('ding')}
+        pl={cid:m.f};NET.players.push(pl);if(NET.players.length>NET.total)NET.total=NET.players.length;sfx('ding');toast(cleanName(m.name)+' joined!')}
       pl.name=cleanName(m.name);lobbyPush();return}
     const p=G&&G.ps.find(q=>q.cid===m.f);
     if(!p){if(m.t==='hello')NET.tx({t:'no',to:m.f,why:'This game already started. Ask the host to start a new room after this game.'});return}
@@ -558,7 +561,7 @@ function hostMsg(m){
   if(m.t==='act'){if(m.n&&m.n<=(NET.lastN[m.f]||0))return;if(m.n)NET.lastN[m.f]=m.n;engineAct(m.f,m);return}
   if(m.t==='bye'){if(!NET.started){NET.players=NET.players.filter(p=>p.cid!==m.f);lobbyPush()}else dropPlayer(m.f,true)}
 }
-function lobbyPush(){NET.tx({t:'lobby',players:NET.players.map(p=>({cid:p.cid,name:p.name})),bots:NET.bots,code:NET.code});if(!NET.started)lobbyUI()}
+function lobbyPush(){NET.tx({t:'lobby',players:NET.players.map(p=>({cid:p.cid,name:p.name})),bots:botsN(),total:NET.total,code:NET.code});if(!NET.started)lobbyUI()}
 
 // ---- host: the game engine waits for a friend's move ----
 function remoteTurn(p){return new Promise(res=>{
@@ -597,7 +600,7 @@ function hostStart(){
   const used=new Set(),nm=n=>{let b=n,k=2;while(used.has(n.toLowerCase()))n=b+' '+(k++);used.add(n.toLowerCase());return n};
   const ps=NET.players.map(p=>({name:nm(cleanName(p.name)),cid:p.cid,remote:p.cid}));
   const bn=BOTN.filter(n=>!NET.players.some(p=>cleanName(p.name).toLowerCase()===n.toLowerCase()));
-  for(let i=0;i<NET.bots;i++)ps.push({name:nm(bn[i]||('Bot '+(i+1)))});
+  for(let i=0;i<botsN();i++)ps.push({name:nm(bn[i]||('Bot '+(i+1)))});
   ps.forEach(p=>{p.hand=deck.splice(0,5);p.m=0;p.alive=true;p.had=false});
   G={deck,disc:[],ps,cur:Math.random()*ps.length|0,first:true,log:[],table:[],over:false};
   addLog(`${ps[G.cur].name} took a bath most recently and goes first.`);
@@ -667,7 +670,7 @@ function makeCode(){const L='ABCDEFGHJKLMNPQRSTUVWXYZ';let s='';for(let i=0;i<4;
 function infoBox(h,p){modal(`<h2>${esc(h)}</h2><p>${esc(p)}</p><div class="opts"><button id="ok">OK</button></div>`);$('ok').onclick=closeModal}
 function netErr(e){netLeave(true);
   if(String(e&&e.message)==='setup')infoBox('Online play is not set up here','Open the game at battle-of-the-stinks.vercel.app to play with friends.');
-  else infoBox('Could not connect','Check that you have internet (Wi-Fi or cell data) and try again.')}
+  else infoBox('Could not connect','Check that you have internet (Wi-Fi or cell data) and try again. (Details: '+String(e&&e.message||e).slice(0,60)+')')}
 function friendsMenu(code){
   modal(`<h2>Play with friends</h2><p>Everyone plays on their own phone. Up to 6 players.</p>
   <div class="netform"><label><b>Your name</b><input id="nm" maxlength="12" autocomplete="off" value="${esc(NET.name)}" placeholder="Type your name"></label>
@@ -683,33 +686,35 @@ function friendsMenu(code){
 async function hostRoom(){
   const code=makeCode();modal(`<h2>Starting a room...</h2><p>Connecting.</p>`);
   try{NET.link=await netConnect(code,hostMsg)}catch(e){return netErr(e)}
-  Object.assign(NET,{on:true,host:true,code,players:[{cid:NET.cid,name:NET.name}],bots:0,started:false,snap:null,view:null,lastN:{},shownOver:-1});
+  Object.assign(NET,{on:true,host:true,code,players:[{cid:NET.cid,name:NET.name}],total:2,started:false,snap:null,view:null,lastN:{},shownOver:-1});
   startTimers();lobbyPush();
 }
 async function joinRoom(code){
-  modal(`<h2>Joining ${esc(code)}...</h2><p>Looking for the room.</p>`);
+  modal(`<h2>Joining ${esc(code)}...</h2><p>Step 1 of 2: connecting to the internet service...</p>`);
   try{NET.link=await netConnect(code,clientMsg)}catch(e){return netErr(e)}
   Object.assign(NET,{on:true,host:false,code,started:false,snap:null,view:null,lobby:null,lastHost:Date.now(),pending:null,shownOver:-1});
-  modal(`<h2>Joining ${esc(code)}...</h2><p>Looking for the room.</p><div class="opts"><button class="alt" id="leave">Cancel</button></div>`);$('leave').onclick=()=>netLeave();
+  modal(`<h2>Joining ${esc(code)}...</h2><p>✅ Connected.<br>Step 2 of 2: looking for room <b>${esc(code)}</b>...</p><div class="opts"><button class="alt" id="leave">Cancel</button></div>`);$('leave').onclick=()=>netLeave();
   const hi=()=>NET.tx({t:'hello',name:NET.name});hi();let tries=0;clearInterval(NET.helloT);
-  NET.helloT=setInterval(()=>{if(!NET.on||NET.lobby||NET.snap){clearInterval(NET.helloT);return}if(++tries>8){clearInterval(NET.helloT);netLeave(true);
-    infoBox('Room not found','Check the code with your friend. The host needs to keep the game open on their phone.');return}hi()},1500);
+  NET.helloT=setInterval(()=>{if(!NET.on||NET.lobby||NET.snap){clearInterval(NET.helloT);return}if(++tries>12){clearInterval(NET.helloT);netLeave(true);
+    infoBox('Room not found',`Connected, but no room ${code} answered. Check the code, and make sure the host still has the room screen open on their phone (not in another app).`);return}hi()},1500);
   startTimers();
 }
 function lobbyUI(){
-  const L=NET.host?{players:NET.players,bots:NET.bots,code:NET.code}:(NET.lobby||{players:[],bots:0,code:NET.code});
+  const L=NET.host?{players:NET.players,bots:botsN(),total:NET.total,code:NET.code}:(NET.lobby||{players:[],bots:0,total:2,code:NET.code});
   const total=L.players.length+L.bots,bn=BOTN.filter(n=>!L.players.some(p=>String(p.name).toLowerCase()===n.toLowerCase()));
-  const list=L.players.map(p=>`<li>${esc(p.name)}${p.cid===NET.cid?' (you)':''}</li>`).join('')+Array.from({length:L.bots},(_,i)=>`<li>${esc(bn[i]||'Bot')} 🤖 computer</li>`).join('');
-  const key=JSON.stringify([NET.host,L.code,L.players,L.bots]);if(key===NET.lobbyKey&&$('modal').classList.contains('on')&&$('mbox').querySelector('.rcode'))return;
+  const list=L.players.map(p=>`<li>${esc(p.name)}${p.cid===NET.cid?' (you)':''}</li>`).join('')+Array.from({length:L.bots},(_,i)=>`<li class="botrow">${esc(bn[i]||'Bot')} 🤖 <span>computer, until a friend joins</span></li>`).join('');
+  const key=JSON.stringify([NET.host,L.code,L.players,L.bots,L.total]);if(key===NET.lobbyKey&&$('modal').classList.contains('on')&&$('mbox').querySelector('.rcode'))return;
+  const friends=L.players.length-1;
   modal(`<h2>Room code</h2><div class="rcode">${esc(L.code)}</div>
-  ${NET.host?`<p>Text this code to your friends. They open the game, tap <b>Play with friends</b>, and type the code.</p><div class="opts"><button id="share">Text the code</button></div>`:`<p>You're in! Waiting for the host to start...</p>`}
+  <p class="online">🟢 Online. Friends can join now.</p>
+  ${NET.host?`<p>Tap <b>Text the code</b>. Your friend opens the link, types their name and taps <b>Join</b>. They show up in the list below.</p><div class="opts"><button id="share">Text the code</button></div>`:`<p>You're in! Waiting for the host to start...</p>`}
+  ${NET.host?`<div><b>How many players?</b></div><div class="pick">${[2,3,4,5,6].map(n=>`<button class="${n===L.total?'on':'alt'}" data-t="${n}" ${n<L.players.length?'disabled':''}>${n}</button>`).join('')}</div>
+  <p class="hint">${friends?`${friends} friend${friends===1?'':'s'} joined.`:'No friends have joined yet.'} Empty seats are played by the computer.</p>`:''}
   <div><b>Players (${total} of 6)</b></div><ol class="lobby">${list}</ol>
-  ${NET.host?`<div><b>Add computer players?</b></div><div class="pick">${[0,1,2,3,4,5].map(n=>`<button class="${n===L.bots?'on':'alt'}" data-b="${n}" ${L.players.length+n>6?'disabled':''}>${n}</button>`).join('')}</div>
-  <p class="hint">${total<2?'You need at least 2 players. Wait for a friend, or add a computer player.':'Ready when you are!'}</p>
-  <div class="opts"><button id="begin" ${total<2?'disabled':''}>Start the game!</button><button class="alt" id="leave">Close room</button></div>`:`<div class="opts"><button class="alt" id="leave">Leave</button></div>`}`);
+  ${NET.host?`<div class="opts"><button id="begin">Start the game!</button><button class="alt" id="leave">Close room</button></div>`:`<div class="opts"><button class="alt" id="leave">Leave</button></div>`}`);
   NET.lobbyKey=key;
-  if(NET.host){$('share').onclick=shareCode;$('begin').onclick=()=>{if(NET.players.length+NET.bots>=2)hostStart()};
-    document.querySelectorAll('#mbox [data-b]').forEach(b=>b.onclick=()=>{NET.bots=+b.dataset.b;lobbyPush()})}
+  if(NET.host){$('share').onclick=shareCode;$('begin').onclick=()=>{if(NET.players.length+botsN()>=2)hostStart()};
+    document.querySelectorAll('#mbox [data-t]').forEach(b=>b.onclick=()=>{NET.total=Math.max(+b.dataset.t,NET.players.length);lobbyPush()})}
   $('leave').onclick=()=>netLeave();
 }
 function shareCode(){const url=location.origin+location.pathname+'?join='+NET.code;
@@ -733,6 +738,7 @@ function netLeave(quiet){
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!NET.on)return;if(NET.host)pushNow(true);else NET.tx({t:'hello',name:NET.name})});
 $('friends').onclick=()=>friendsMenu('');
 {const j=(location.search.match(/[?&]join=([A-Za-z]{4})/)||[])[1];if(j)setTimeout(()=>friendsMenu(j.toUpperCase()),300)}
+{const b=document.getElementById('bootload');if(b)b.remove()}
 }
 </script>
 </body>
