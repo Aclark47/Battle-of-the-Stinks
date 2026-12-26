@@ -84,7 +84,7 @@ button:disabled{opacity:.4;pointer-events:none}
 <button id="go" style="font-size:22px;padding:10px 34px">Play!</button>
 <button id="friends" class="alt" style="font-size:20px;padding:10px 26px">🌐 Play with friends</button>
 <div class="adslot" id="adStart"><small>ADVERTISEMENT</small><div class="adbox"></div></div>
-<div id="ver">Patch 1.7.2</div>
+<div id="ver">Patch 1.7.3</div>
 </div>
 </section>
 
@@ -823,8 +823,8 @@ async function netConnect(code,onMsg){
   }
   const ch=SB.channel(room,{config:{broadcast:{self:false,ack:false}}});
   ch.on('broadcast',{event:'m'},({payload})=>onMsg(payload));
+  const L={dead:false,closing:false};
   await new Promise((ok,no)=>{let done=false;const t=setTimeout(()=>{if(!done){done=true;no(new Error('timeout'))}},15000);
-    const L={dead:false,closing:false};
     ch.subscribe(st=>{if(done){if(!L.closing&&(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED')){L.dead=true;setTimeout(()=>netReconnect('lost'),500)}return}if(st==='SUBSCRIBED'){done=true;clearTimeout(t);ok()}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){done=true;clearTimeout(t);no(new Error(st))}})});
   return Object.assign(L,{send:m=>{try{ch.send({type:'broadcast',event:'m',payload:m})}catch(e){}},close:()=>{L.closing=true;try{SB.removeChannel(ch)}catch(e){}}});
 }
