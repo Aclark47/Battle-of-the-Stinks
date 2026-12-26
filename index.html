@@ -84,7 +84,7 @@ button:disabled{opacity:.4;pointer-events:none}
 <button id="go" style="font-size:22px;padding:10px 34px">Play!</button>
 <button id="friends" class="alt" style="font-size:20px;padding:10px 26px">🌐 Play with friends</button>
 <div class="adslot" id="adStart"><small>ADVERTISEMENT</small><div class="adbox"></div></div>
-<div id="ver">Patch 1.7.1</div>
+<div id="ver">Patch 1.7.2</div>
 </div>
 </section>
 
@@ -824,10 +824,16 @@ async function netConnect(code,onMsg){
   const ch=SB.channel(room,{config:{broadcast:{self:false,ack:false}}});
   ch.on('broadcast',{event:'m'},({payload})=>onMsg(payload));
   await new Promise((ok,no)=>{let done=false;const t=setTimeout(()=>{if(!done){done=true;no(new Error('timeout'))}},15000);
-    ch.subscribe(st=>{if(done)return;if(st==='SUBSCRIBED'){done=true;clearTimeout(t);ok()}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){done=true;clearTimeout(t);no(new Error(st))}})});
-  return{send:m=>{try{ch.send({type:'broadcast',event:'m',payload:m})}catch(e){}},close:()=>{try{SB.removeChannel(ch)}catch(e){}}};
+    const L={dead:false,closing:false};
+    ch.subscribe(st=>{if(done){if(!L.closing&&(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED')){L.dead=true;setTimeout(()=>netReconnect('lost'),500)}return}if(st==='SUBSCRIBED'){done=true;clearTimeout(t);ok()}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){done=true;clearTimeout(t);no(new Error(st))}})});
+  return Object.assign(L,{send:m=>{try{ch.send({type:'broadcast',event:'m',payload:m})}catch(e){}},close:()=>{L.closing=true;try{SB.removeChannel(ch)}catch(e){}}});
 }
 NET.tx=m=>{try{NET.link&&NET.link.send({...m,f:NET.cid})}catch(e){}};
+/* reconnect to the room after the phone was in another app or the connection dropped */
+async function netReconnect(why){if(!NET.on||NET.reconnecting||!NET.code)return;const now=Date.now();if(now-(NET.lastRe||0)<6000)return;NET.lastRe=now;NET.reconnecting=true;
+  try{const old=NET.link;try{old&&old.close()}catch(e){}NET.link=await netConnect(NET.code,NET.host?hostMsg:clientMsg);
+    if(NET.host){NET.started?pushNow(true):lobbyPush()}else NET.tx({t:'hello',name:NET.name})}catch(e){}
+  NET.reconnecting=false;try{netBar()}catch(e){}}
 
 // ---- host: messages from friends ----
 function hostMsg(m){
@@ -840,9 +846,11 @@ function hostMsg(m){
       if(!pl){if(NET.players.length>=6){NET.tx({t:'no',to:m.f,why:'This room is full. 6 players is the most.'});return}
         pl={cid:m.f};NET.players.push(pl);if(NET.players.length>NET.total)NET.total=NET.players.length;sfx('ding');toast(cleanName(m.name)+' joined!')}
       pl.name=cleanName(m.name);lobbyPush();return}
-    const p=G&&G.ps.find(q=>q.cid===m.f);
+    let p=G&&G.ps.find(q=>q.cid===m.f);
+    if(!p&&G&&m.t==='hello'&&m.name){const nm=cleanName(m.name).toLowerCase(),q=G.ps.find(q=>q.cid&&q.cid!==NET.cid&&q.dropped&&String(q.name).toLowerCase()===nm);
+      if(q){if(NET.lastN)delete NET.lastN[q.cid];q.cid=m.f;p=q}}
     if(!p){if(m.t==='hello')NET.tx({t:'no',to:m.f,why:'This game already started. Ask the host to start a new room after this game.'});return}
-    if(p.dropped){p.dropped=false;p.remote=p.cid;addLog(`${p.name} is back!`);render()}
+    if(p.dropped){p.dropped=false;p.remote=p.cid;addLog(`${p.name} is back!`);try{toast(`${p.name} is back! 🎉`)}catch(e){}render()}
     if(m.t==='hello')pushNow(true);
     return}
   if(m.t==='act'){if(m.n&&m.n<=(NET.lastN[m.f]||0))return;if(m.n)NET.lastN[m.f]=m.n;engineAct(m.f,m);return}
@@ -1011,7 +1019,9 @@ function shareCode(){const home=/\.vercel\.app$/.test(location.hostname)?'https:
   if(navigator.share){navigator.share({title:'Battle of the Stinks',text,url}).catch(e=>{if(!e||e.name!=='AbortError')copy()})}else copy()}
 function startTimers(){clearInterval(NET.hb);NET.hb=setInterval(()=>{if(!NET.on)return;
   if(NET.host){if(NET.started)pushNow(true);else lobbyPush();checkDrops()}
-  else{NET.tx({t:'ping'});if(NET.pending)NET.tx(NET.pending);netBar()}},4000)}
+  else{NET.tx({t:'ping'});if(NET.pending)NET.tx(NET.pending);netBar();if(!document.hidden&&Date.now()-NET.lastHost>12000)netReconnect('quiet')}
+  if(NET.host&&NET.started&&!document.hidden&&G&&G.ps.some(q=>q.cid&&q.cid!==NET.cid)){const last=Math.max(0,...Object.values(NET.seen||{}));if(last&&Date.now()-last>15000)netReconnect('quiet')}
+  if(NET.link&&NET.link.dead)netReconnect('lost')},4000)}
 function netBar(){let b=document.getElementById('netbar');if(!NET.on||!NET.started){if(b)b.style.display='none';return}
   if(!b){b=document.createElement('div');b.id='netbar';document.body.appendChild(b)}
   const lost=!NET.host&&Date.now()-NET.lastHost>20000;b.style.display='block';b.classList.toggle('lost',lost);
@@ -1023,7 +1033,7 @@ function netLeave(quiet){
   if(G&&G.ps){G.over=true}G=null;loopTok++;busy=false;ui={};netBar();
   if(!quiet)closeModal();if(wasGame||!quiet){$('game').classList.remove('on');$('start').style.display='grid'}
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden||!NET.on)return;if(NET.host)pushNow(true);else NET.tx({t:'hello',name:NET.name})});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){NET.hiddenAt=Date.now();return}if(!NET.on)return;const away=Date.now()-(NET.hiddenAt||Date.now());if(away>3000){NET.lastRe=0;netReconnect('back')}else if(NET.host)pushNow(true);else NET.tx({t:'hello',name:NET.name})});
 $('friends').onclick=()=>friendsMenu('');
 {const j=(location.search.match(/[?&]join=([A-Za-z]{4})/)||[])[1];if(j)setTimeout(()=>friendsMenu(j.toUpperCase()),300)}
 {const b=document.getElementById('bootload');if(b)b.remove()}
